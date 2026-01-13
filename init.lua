@@ -137,9 +137,43 @@ require("lazy").setup({
 			config = function()
 				require("tokyonight").setup({
 					styles = {
-						comments = { italic = false }, -- Disable italics in comments
+						--comments = { italic = false }, -- Disable italics in comments
 					},
 					transparent = true,
+					on_colors = function(colors)
+						colors.hint = colors.orange
+						colors.error = "#ff0000"
+					end,
+					on_highlights = function(hl, c)
+						local prompt = "#2d3149"
+						hl.TelescopeNormal = {
+							bg = c.bg_dark,
+							fg = c.fg_dark,
+						}
+						hl.TelescopeBorder = {
+							bg = c.bg_dark,
+							fg = c.bg_dark,
+						}
+						hl.TelescopePromptNormal = {
+							bg = prompt,
+						}
+						hl.TelescopePromptBorder = {
+							bg = prompt,
+							fg = prompt,
+						}
+						hl.TelescopePromptTitle = {
+							bg = prompt,
+							fg = prompt,
+						}
+						hl.TelescopePreviewTitle = {
+							bg = c.bg_dark,
+							fg = c.bg_dark,
+						}
+						hl.TelescopeResultsTitle = {
+							bg = c.bg_dark,
+							fg = c.bg_dark,
+						}
+					end,
 				})
 				vim.cmd.colorscheme("tokyonight-night")
 			end,
@@ -322,6 +356,11 @@ require("lazy").setup({
 				vim.api.nvim_create_autocmd("LspAttach", {
 					group = vim.api.nvim_create_augroup("kickstart-lsp-attach", { clear = true }),
 					callback = function(event)
+						local client = vim.lsp.get_client_by_id(event.data.client_id)
+						if client then
+							-- Disable semantic tokens untuk semua LSP
+							client.server_capabilities.semanticTokensProvider = nil
+						end
 						-- NOTE: Remember that Lua is a real programming language, and as such it is possible
 						-- to define small helper and utility functions so you don't have to repeat yourself.
 						--
@@ -491,6 +530,7 @@ require("lazy").setup({
 					pyright = {},
 					rust_analyzer = {},
 					svelte = {},
+					zls = {},
 					denols = {
 						root_dir = require("lspconfig.util").root_pattern("deno.json", "deno.jsonc"),
 					},
@@ -656,13 +696,13 @@ require("lazy").setup({
 				signature = { enabled = true },
 			},
 		},
-		{
+		{ -- Highlight, edit, and navigate code
 			"nvim-treesitter/nvim-treesitter",
-			lazy = false,
 			build = ":TSUpdate",
+			main = "nvim-treesitter", -- Sets main module to use for opts
+			-- [[ Configure Treesitter ]] See `:help nvim-treesitter`
 			opts = {
 				ensure_installed = {
-					"go",
 					"bash",
 					"c",
 					"diff",
@@ -674,7 +714,6 @@ require("lazy").setup({
 					"query",
 					"vim",
 					"vimdoc",
-					"zig",
 				},
 				-- Autoinstall languages that are not installed
 				auto_install = true,
@@ -683,7 +722,7 @@ require("lazy").setup({
 					-- Some languages depend on vim's regex highlighting system (such as Ruby) for indent rules.
 					--  If you are experiencing weird indenting issues, add the language to
 					--  the list of additional_vim_regex_highlighting and disabled languages for indent.
-					additional_vim_regex_highlighting = { "ruby" },
+					additional_vim_regex_highlighting = { "ruby", "svelte" },
 				},
 				indent = { enable = true, disable = { "ruby" } },
 			},
@@ -700,6 +739,51 @@ require("lazy").setup({
 					timeout_ms = 500,
 					lsp_fallback = true,
 				},
+			},
+		},
+		{
+			"elixir-tools/elixir-tools.nvim",
+			version = "*",
+			event = { "BufReadPre", "BufNewFile" },
+			config = function()
+				local elixir = require("elixir")
+				local elixirls = require("elixir.elixirls")
+
+				elixir.setup({
+					nextls = {
+						enable = true,
+						init_options = {
+							experimental = {
+								completions = {
+									enable = false, -- control if completions are enabled. defaults to false
+								},
+							},
+						},
+					},
+					elixirls = {
+						enable = true,
+						settings = elixirls.settings({
+							dialyzerEnabled = false,
+							enableTestLenses = false,
+						}),
+						on_attach = function(client, bufnr)
+							vim.keymap.set("n", "<space>fp", ":ElixirFromPipe<cr>", { buffer = true, noremap = true })
+							vim.keymap.set("n", "<space>tp", ":ElixirToPipe<cr>", { buffer = true, noremap = true })
+							vim.keymap.set(
+								"v",
+								"<space>em",
+								":ElixirExpandMacro<cr>",
+								{ buffer = true, noremap = true }
+							)
+						end,
+					},
+					projectionist = {
+						enable = true,
+					},
+				})
+			end,
+			dependencies = {
+				"nvim-lua/plenary.nvim",
 			},
 		},
 		{ -- Add indentation guides even on blank lines
@@ -785,4 +869,20 @@ require("ibl").setup({
 		highlight = highlight,
 		char = "│",
 	},
+})
+
+vim.api.nvim_create_autocmd({ "BufReadPost", "BufNewFile" }, {
+	callback = function(args)
+		local buf = args.buf
+
+		if vim.bo[buf].buftype ~= "" then
+			return
+		end
+
+		if vim.bo[buf].filetype == "" then
+			return
+		end
+
+		pcall(vim.treesitter.start, buf)
+	end,
 })
