@@ -510,7 +510,7 @@ require("lazy").setup({
 					--    https://github.com/pmizio/typescript-tools.nvim
 					--
 					-- But for many setups, the LSP (`ts_ls`) will work just fine
-					-- ts_ls = {},
+					ts_ls = {},
 					--
 
 					lua_ls = {
@@ -696,6 +696,13 @@ require("lazy").setup({
 				},
 				indent = { enable = true, disable = { "ruby" } },
 			},
+		},
+		{
+			"nvim-java/nvim-java",
+			config = function()
+				require("java").setup()
+				vim.lsp.enable("jdtls")
+			end,
 		},
 		{
 			"stevearc/conform.nvim",
