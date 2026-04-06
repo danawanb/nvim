@@ -866,8 +866,8 @@ vim.api.nvim_create_autocmd({ "BufReadPost", "BufNewFile" }, {
 	end,
 })
 
-vim.api.nvim_create_autocmd("VimEnter", {
-	callback = function()
-		require("telescope.builtin").find_files()
-	end,
-})
+--vim.api.nvim_create_autocmd("VimEnter", {
+--	callback = function()
+--		require("telescope.builtin").find_files()
+--	end,
+--})
