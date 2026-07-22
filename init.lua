@@ -678,6 +678,7 @@ require("lazy").setup({
 					"bash",
 					"c",
 					"diff",
+					"go",
 					"html",
 					"lua",
 					"luadoc",
@@ -699,12 +700,10 @@ require("lazy").setup({
 				indent = { enable = true, disable = { "ruby" } },
 			},
 		},
+
 		{
-			"nvim-java/nvim-java",
-			config = function()
-				require("java").setup()
-				vim.lsp.enable("jdtls")
-			end,
+			"laurelmay/riscv.nvim",
+			lazy = false,
 		},
 		{
 			"stevearc/conform.nvim",
