@@ -502,7 +502,13 @@ require("lazy").setup({
 					svelte = {},
 					zls = {},
 					denols = {
-						root_dir = require("lspconfig.util").root_pattern("deno.json", "deno.jsonc"),
+						-- Only attach inside Deno projects (vim.lsp.config root_dir signature)
+						root_dir = function(bufnr, on_dir)
+							local root = vim.fs.root(bufnr, { "deno.json", "deno.jsonc" })
+							if root then
+								on_dir(root)
+							end
+						end,
 					},
 					-- ... etc. See `:help lspconfig-all` for a list of all the pre-configured LSPs
 					--
@@ -562,10 +568,26 @@ require("lazy").setup({
 							-- certain features of an LSP (for example, turning off formatting for ts_ls)
 							server.capabilities =
 								vim.tbl_deep_extend("force", {}, capabilities, server.capabilities or {})
-							require("lspconfig")[server_name].setup(server)
+							vim.lsp.config(server_name, server)
+							vim.lsp.enable(server_name)
 						end,
 					},
 				})
+
+				-- Nix: nixd is not in the Mason registry, so it is set up directly and
+				-- expected on PATH (`nix profile install nixpkgs#nixd`).
+				if vim.fn.executable("nixd") == 1 then
+					vim.lsp.config("nixd", {
+						capabilities = capabilities,
+						settings = {
+							nixd = {
+								nixpkgs = { expr = "import <nixpkgs> { }" },
+								formatting = { command = { "nixfmt" } },
+							},
+						},
+					})
+					vim.lsp.enable("nixd")
+				end
 			end,
 		},
 		{ -- Autocompletion
@@ -670,21 +692,32 @@ require("lazy").setup({
 		},
 		{ -- Highlight, edit, and navigate code
 			"nvim-treesitter/nvim-treesitter",
+			-- NOTE: pinned to `master`. The `main` branch is an incompatible rewrite whose
+			-- `setup()` only accepts `install_dir`, so the options below would be silently
+			-- ignored and no parser would ever get installed.
+			branch = "master",
 			build = ":TSUpdate",
-			main = "nvim-treesitter", -- Sets main module to use for opts
+			main = "nvim-treesitter.configs", -- Sets main module to use for opts
 			-- [[ Configure Treesitter ]] See `:help nvim-treesitter`
 			opts = {
 				ensure_installed = {
 					"bash",
 					"c",
+					"css",
 					"diff",
 					"go",
 					"html",
+					"javascript",
+					"json",
 					"lua",
 					"luadoc",
 					"markdown",
 					"markdown_inline",
+					"nix",
 					"query",
+					"svelte",
+					"typescript",
+					"tsx",
 					"vim",
 					"vimdoc",
 				},
@@ -695,15 +728,10 @@ require("lazy").setup({
 					-- Some languages depend on vim's regex highlighting system (such as Ruby) for indent rules.
 					--  If you are experiencing weird indenting issues, add the language to
 					--  the list of additional_vim_regex_highlighting and disabled languages for indent.
-					additional_vim_regex_highlighting = { "ruby", "svelte" },
+					additional_vim_regex_highlighting = { "ruby" },
 				},
 				indent = { enable = true, disable = { "ruby" } },
 			},
-		},
-
-		{
-			"laurelmay/riscv.nvim",
-			lazy = false,
 		},
 		{
 			"stevearc/conform.nvim",
@@ -712,6 +740,7 @@ require("lazy").setup({
 			opts = {
 				formatters_by_ft = {
 					lua = { "stylua" },
+					nix = { "nixfmt" },
 				},
 				format_on_save = {
 					timeout_ms = 500,
@@ -847,22 +876,6 @@ require("ibl").setup({
 		highlight = highlight,
 		char = "│",
 	},
-})
-
-vim.api.nvim_create_autocmd({ "BufReadPost", "BufNewFile" }, {
-	callback = function(args)
-		local buf = args.buf
-
-		if vim.bo[buf].buftype ~= "" then
-			return
-		end
-
-		if vim.bo[buf].filetype == "" then
-			return
-		end
-
-		pcall(vim.treesitter.start, buf)
-	end,
 })
 
 --vim.api.nvim_create_autocmd("VimEnter", {
